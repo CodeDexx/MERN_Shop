@@ -21,6 +21,15 @@ const userSchema = mongoose.Schema(
       required: true,
       default: false,
     },
+    favorites: {
+      type: [
+        {
+          type: mongoose.Schema.Types.ObjectId,
+          ref: 'Product',
+        },
+      ],
+      default: [],
+    },
   },
   {
     timestamps: true,
