@@ -30,6 +30,26 @@ export const userApiSlice = apiSlice.injectEndpoints({
         body: data,
       }),
     }),
+    getFavorites: builder.query({
+      query: () => ({
+        url: `${USERS_URL}/favorites`,
+      }),
+      providesTags: ['Favorite'],
+    }),
+    addFavorite: builder.mutation({
+      query: (productId) => ({
+        url: `${USERS_URL}/favorites/${productId}`,
+        method: 'POST',
+      }),
+      invalidatesTags: ['Favorite'],
+    }),
+    removeFavorite: builder.mutation({
+      query: (productId) => ({
+        url: `${USERS_URL}/favorites/${productId}`,
+        method: 'DELETE',
+      }),
+      invalidatesTags: ['Favorite'],
+    }),
     getUsers: builder.query({
       query: () => ({
         url: USERS_URL,
@@ -65,6 +85,9 @@ export const {
   useLogoutMutation,
   useRegisterMutation,
   useProfileMutation,
+  useGetFavoritesQuery,
+  useAddFavoriteMutation,
+  useRemoveFavoriteMutation,
   useGetUsersQuery,
   useDeleteUserMutation,
   useUpdateUserMutation,

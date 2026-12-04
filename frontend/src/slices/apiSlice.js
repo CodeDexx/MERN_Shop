@@ -17,12 +17,13 @@ async function baseQueryWithAuth(args, api, extra) {
   // Dispatch the logout action on 401.
   if (result.error && result.error.status === 401) {
     api.dispatch(logout());
+    api.dispatch(apiSlice.util.resetApiState());
   }
   return result;
 }
 
 export const apiSlice = createApi({
   baseQuery: baseQueryWithAuth, // Use the customized baseQuery
-  tagTypes: ['Product', 'Order', 'User'],
+  tagTypes: ['Product', 'Order', 'User', 'Favorite'],
   endpoints: (builder) => ({}),
 });
