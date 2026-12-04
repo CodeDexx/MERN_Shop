@@ -1,6 +1,7 @@
 import asyncHandler from '../middleware/asyncHandler.js';
 import generateToken from '../utils/generateToken.js';
 import User from '../models/userModel.js';
+import Product from '../models/productModel.js';
 
 // @desc    Auth user & get token
 // @route   POST /api/users/auth
@@ -66,6 +67,63 @@ const logoutUser = (req, res) => {
   res.clearCookie('jwt');
   res.status(200).json({ message: 'Logged out successfully' });
 };
+
+// @desc    Get current user's favorite products
+// @route   GET /api/users/favorites
+// @access  Private
+const getFavorites = asyncHandler(async (req, res) => {
+  const user = await User.findById(req.user._id).populate('favorites');
+
+  if (!user) {
+    res.status(404);
+    throw new Error('User not found');
+  }
+
+  res.json(user.favorites);
+});
+
+// @desc    Add a product to current user's favorites
+// @route   POST /api/users/favorites/:id
+// @access  Private
+const addFavorite = asyncHandler(async (req, res) => {
+  const product = await Product.findById(req.params.id);
+
+  if (!product) {
+    res.status(404);
+    throw new Error('Product not found');
+  }
+
+  const user = await User.findByIdAndUpdate(
+    req.user._id,
+    { $addToSet: { favorites: product._id } },
+    { new: true }
+  ).populate('favorites');
+
+  if (!user) {
+    res.status(404);
+    throw new Error('User not found');
+  }
+
+  res.json(user.favorites);
+});
+
+// @desc    Remove a product from current user's favorites
+// @route   DELETE /api/users/favorites/:id
+// @access  Private
+const removeFavorite = asyncHandler(async (req, res) => {
+  const user = await User.findByIdAndUpdate(
+    req.user._id,
+    { $pull: { favorites: req.params.id } },
+    { new: true }
+  ).populate('favorites');
+
+  if (!user) {
+    res.status(404);
+    throw new Error('User not found');
+  }
+
+  res.json(user.favorites);
+});
 
 // @desc    Get user profile
 // @route   GET /api/users/profile
@@ -183,6 +241,9 @@ export {
   authUser,
   registerUser,
   logoutUser,
+  getFavorites,
+  addFavorite,
+  removeFavorite,
   getUserProfile,
   updateUserProfile,
   getUsers,

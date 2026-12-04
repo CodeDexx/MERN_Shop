@@ -21,6 +21,7 @@ import Loader from '../components/Loader';
 import Message from '../components/Message';
 import Meta from '../components/Meta';
 import { addToCart } from '../slices/cartSlice';
+import FavoriteButton from '../components/FavoriteButton';
 
 const ProductScreen = () => {
   const { id: productId } = useParams();
@@ -153,6 +154,9 @@ const ProductScreen = () => {
                     >
                       Add To Cart
                     </Button>
+                    <div className='mt-2'>
+                      <FavoriteButton productId={product._id} />
+                    </div>
                   </ListGroup.Item>
                 </ListGroup>
               </Card>
