@@ -22,6 +22,7 @@ const Header = () => {
     try {
       await logoutApiCall().unwrap();
       dispatch(logout());
+      dispatch(apiSlice.util.resetApiState());
       // NOTE: here we need to reset cart state for when a user logs out so the next
       // user doesn't inherit the previous users cart and shipping
       dispatch(resetCart());
@@ -54,6 +55,11 @@ const Header = () => {
                   </Badge>
                 )}
               </Nav.Link>
+              {userInfo && (
+                <Nav.Link as={Link} to='/favorites'>
+                  <FaHeart /> Favorites
+                </Nav.Link>
+              )}
               {userInfo ? (
                 <>
                   <Nav.Link as={Link} to='/prime'>
