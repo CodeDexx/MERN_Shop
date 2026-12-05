@@ -21,8 +21,6 @@ const Header = () => {
     try {
       await logoutApiCall().unwrap();
       dispatch(logout());
-      // NOTE: here we need to reset cart state for when a user logs out so the next
-      // user doesn't inherit the previous users cart and shipping
       dispatch(resetCart());
       navigate('/login');
     } catch (err) {
@@ -38,10 +36,13 @@ const Header = () => {
             <img src={logo} alt='ProShop' />
             ProShop
           </Navbar.Brand>
+
           <Navbar.Toggle aria-controls='basic-navbar-nav' />
+
           <Navbar.Collapse id='basic-navbar-nav'>
             <Nav className='ms-auto'>
               <SearchBox />
+
               <Nav.Link as={Link} to='/cart'>
                 <FaShoppingCart /> Cart
                 {cartItems.length > 0 && (
@@ -50,12 +51,18 @@ const Header = () => {
                   </Badge>
                 )}
               </Nav.Link>
+
               {userInfo ? (
                 <>
+                  <Nav.Link as={Link} to='/prime'>
+                    Prime Membership
+                  </Nav.Link>
+
                   <NavDropdown title={userInfo.name} id='username'>
                     <NavDropdown.Item as={Link} to='/profile'>
                       Profile
                     </NavDropdown.Item>
+
                     <NavDropdown.Item onClick={logoutHandler}>
                       Logout
                     </NavDropdown.Item>
@@ -73,11 +80,19 @@ const Header = () => {
                   <NavDropdown.Item as={Link} to='/admin/productlist'>
                     Products
                   </NavDropdown.Item>
+
                   <NavDropdown.Item as={Link} to='/admin/orderlist'>
                     Orders
                   </NavDropdown.Item>
+
                   <NavDropdown.Item as={Link} to='/admin/userlist'>
                     Users
+                  </NavDropdown.Item>
+
+                  <NavDropdown.Divider />
+
+                  <NavDropdown.Item as={Link} to='/admin/prime'>
+                    Manage Prime
                   </NavDropdown.Item>
                 </NavDropdown>
               )}
