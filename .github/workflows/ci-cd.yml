@@ -164,6 +164,7 @@ jobs:
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           JWT_SECRET: ${{ secrets.JWT_SECRET }}
           PAYPAL_CLIENT_ID: ${{ secrets.PAYPAL_CLIENT_ID }}
+          COOKIE_SECURE: ${{ vars.COOKIE_SECURE }}
         run: |
           set -euo pipefail
           : "${JWT_SECRET:?Configure the JWT_SECRET repository secret}"
@@ -186,6 +187,7 @@ jobs:
           {
             write_compose_env APP_IMAGE "$image"
             write_compose_env JWT_SECRET "$JWT_SECRET"
+            write_compose_env COOKIE_SECURE "${COOKIE_SECURE:-false}"
             write_compose_env PAYPAL_CLIENT_ID "${PAYPAL_CLIENT_ID:-}"
           } > .env
           chmod 600 .env
