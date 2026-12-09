@@ -1,17 +1,36 @@
 services:
+  db:
+    image: mongo:7.0
+    restart: unless-stopped
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test:
+        - CMD
+        - mongosh
+        - --quiet
+        - --eval
+        - "db.adminCommand({ ping: 1 }).ok"
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
   app:
     image: ${APP_IMAGE:?APP_IMAGE is required}
     restart: unless-stopped
     environment:
       NODE_ENV: production
       PORT: 5000
-      MONGO_URI: ${MONGO_URI:?MONGO_URI is required}
+      MONGO_URI: mongodb://db:27017/mern_shop
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required}
       PAYPAL_CLIENT_ID: ${PAYPAL_CLIENT_ID:-}
     ports:
       - "80:5000"
     volumes:
       - uploads:/var/data/uploads
+    depends_on:
+      db:
+        condition: service_healthy
     healthcheck:
       test:
         - CMD
@@ -21,6 +40,8 @@ services:
       interval: 15s
       timeout: 5s
       retries: 5
+      start_period: 30s
 
 volumes:
+  mongo-data:
   uploads:

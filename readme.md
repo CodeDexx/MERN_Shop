@@ -104,6 +104,38 @@ cd frontend
 npm run build
 ```
 
+### Automated AWS deployment (EC2)
+
+The GitHub Actions workflow publishes one Docker image containing the frontend
+and backend, then deploys it to each configured EC2 runner. Docker Compose also
+starts MongoDB with a persistent data volume; MongoDB is available to the app
+as `mongodb://db:27017/mern_shop` and is not exposed on a public host port.
+
+1. Prepare an Ubuntu EC2 instance per deployment with Docker Engine and the
+   Docker Compose plugin. Register a GitHub self-hosted runner on each instance
+   with its own label, install it as a service, and ensure the runner can run
+   `sudo -n docker`.
+2. Set the repository Actions variable `DEPLOY_TARGETS` to a JSON array with
+   one GitHub Environment and runner label per student. For example:
+
+   ```json
+   [{"environment":"student-one","runner_label":"ec2-student-one"}]
+   ```
+
+3. Create each named GitHub Environment and add `JWT_SECRET` as a secret.
+   `PAYPAL_CLIENT_ID` is optional. A `MONGO_URI` secret is not needed for this
+   deployment because MongoDB runs in the Compose stack.
+4. Push to `main`. The workflow builds and publishes the image, then deploys
+   it to each matching runner. Open `http://<EC2-public-IPv4>` to access the
+   application; allow inbound HTTP traffic on port 80 for the intended
+   audience.
+5. To load the sample catalog on an instance, run:
+
+   ```bash
+   cd ~/mern-deploy
+   sudo docker compose -f compose.deploy.yaml exec app npm run data:import
+   ```
+
 ### Seed Database
 
 You can use the following commands to seed the database with some sample users and products as well as destroy all data
