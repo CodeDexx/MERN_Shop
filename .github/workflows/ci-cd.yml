@@ -196,4 +196,18 @@ jobs:
             login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           sudo -n docker --config "$docker_config" compose -f compose.deploy.yaml \
             up -d --pull always --wait --wait-timeout 120
+
+          existing_records="$(
+            sudo -n docker --config "$docker_config" compose -f compose.deploy.yaml \
+              exec -T db mongosh --quiet mern_shop --eval \
+              'print(db.users.countDocuments() + db.products.countDocuments() + db.orders.countDocuments())'
+          )"
+          if [[ "$existing_records" == "0" ]]; then
+            echo "Database is empty; importing sample data."
+            sudo -n docker --config "$docker_config" compose -f compose.deploy.yaml \
+              exec -T app npm run data:import
+          else
+            echo "Database already contains records; skipping sample data import."
+          fi
+
           curl -fsS --retry 5 --retry-all-errors http://127.0.0.1/api/health
