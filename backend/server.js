@@ -1,6 +1,7 @@
 import path from 'path';
 import express from 'express';
 import dotenv from 'dotenv';
+import mongoose from 'mongoose';
 import cookieParser from 'cookie-parser';
 dotenv.config();
 import connectDB from './config/db.js';
@@ -28,6 +29,13 @@ app.use('/api/upload', uploadRoutes);
 app.get('/api/config/paypal', (req, res) =>
   res.send({ clientId: process.env.PAYPAL_CLIENT_ID })
 );
+
+app.get('/api/health', (req, res) => {
+  const isDatabaseConnected = mongoose.connection.readyState === 1;
+  res
+    .status(isDatabaseConnected ? 200 : 503)
+    .send(isDatabaseConnected ? 'OK' : 'Database unavailable');
+});
 
 if (process.env.NODE_ENV === 'production') {
   const __dirname = path.resolve();

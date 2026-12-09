@@ -6,6 +6,10 @@ on:
   pull_request:
     branches: [main]
 
+concurrency:
+  group: mern-shop
+  cancel-in-progress: false
+
 permissions:
   contents: read
 
@@ -19,7 +23,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@v6
         with:
-          node-version: "20"
+          node-version: '20'
           cache: npm
           cache-dependency-path: |
             package-lock.json
@@ -40,7 +44,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@v6
         with:
-          node-version: "20"
+          node-version: '20'
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - name: Install frontend dependencies
@@ -60,7 +64,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@v6
         with:
-          node-version: "20"
+          node-version: '20'
           cache: npm
           cache-dependency-path: package-lock.json
       - name: Install documentation dependencies
@@ -84,7 +88,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@v6
         with:
-          node-version: "20"
+          node-version: '20'
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - name: Install frontend dependencies
@@ -96,7 +100,7 @@ jobs:
           npm test -- --watchAll=false --runInBand --json --outputFile=test-results/jest-results.json
         working-directory: frontend
         env:
-          CI: "true"
+          CI: 'true'
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -106,12 +110,92 @@ jobs:
           retention-days: 30
 
   build:
-    name: Build application image
+    name: Build and publish application image
     needs: [lint, documentation, test]
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
     steps:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
       - name: Build production image
-        run: docker build --tag "mern-shop-ci:${GITHUB_SHA}" .
+        run: |
+          set -euo pipefail
+          image="ghcr.io/${GITHUB_REPOSITORY,,}:${GITHUB_SHA}"
+          docker build --tag "$image" .
+      - name: Publish image to GitHub Container Registry
+        if: github.event_name == 'push'
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          image="ghcr.io/${GITHUB_REPOSITORY,,}:${GITHUB_SHA}"
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io \
+            -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$image"
+
+  deploy:
+    name: Deploy to EC2 (${{ matrix.target.environment }})
+    if: github.event_name == 'push'
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        target: ${{ fromJSON(vars.DEPLOY_TARGETS) }}
+    environment: ${{ matrix.target.environment }}
+    runs-on:
+      - self-hosted
+      - linux
+      - x64
+      - ${{ matrix.target.runner_label }}
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Deploy application
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          MONGO_URI: ${{ secrets.MONGO_URI }}
+          JWT_SECRET: ${{ secrets.JWT_SECRET }}
+          PAYPAL_CLIENT_ID: ${{ secrets.PAYPAL_CLIENT_ID }}
+        run: |
+          set -euo pipefail
+          : "${MONGO_URI:?Configure the MONGO_URI repository secret}"
+          : "${JWT_SECRET:?Configure the JWT_SECRET repository secret}"
+
+          image="ghcr.io/${GITHUB_REPOSITORY,,}:${GITHUB_SHA}"
+          deploy_dir="$HOME/mern-deploy"
+          mkdir -p "$deploy_dir"
+          cp compose.deploy.yaml "$deploy_dir/"
+          cd "$deploy_dir"
+
+          write_compose_env() {
+            local key="$1"
+            local value="$2"
+            value="${value//\\/\\\\}"
+            value="${value//\'/\\\'}"
+            printf "%s='%s'\n" "$key" "$value"
+          }
+
+          umask 077
+          {
+            write_compose_env APP_IMAGE "$image"
+            write_compose_env MONGO_URI "$MONGO_URI"
+            write_compose_env JWT_SECRET "$JWT_SECRET"
+            write_compose_env PAYPAL_CLIENT_ID "${PAYPAL_CLIENT_ID:-}"
+          } > .env
+          chmod 600 .env
+
+          docker_config="$(mktemp -d)"
+          trap 'sudo -n rm -f -- "$docker_config/config.json"; rmdir -- "$docker_config"' EXIT
+          printf '%s' "$GHCR_TOKEN" | sudo -n docker --config "$docker_config" \
+            login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          sudo -n docker --config "$docker_config" compose -f compose.deploy.yaml \
+            up -d --pull always --wait --wait-timeout 120
+          curl -fsS --retry 5 --retry-all-errors http://127.0.0.1/api/health
