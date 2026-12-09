@@ -1,6 +1,6 @@
 name: CI/CD
 
-# Testing deployment again
+# Testing deployment
 on:
   push:
     branches: [main]
